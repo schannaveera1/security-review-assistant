@@ -1,0 +1,321 @@
+# Answer key for the TeamLedger example. Hand-written ground truth for scoring reviews.
+# Kept OUTSIDE repo/ so the reviewer never sees it.
+#
+# kind:   code   = visible in one place in the code
+#         design = the code breaks a rule in the ERD/PRD, or a required control is missing
+#         llm    = risk specific to the AI assistant
+# scanner: true if the bundled Semgrep / Gitleaks / OSV rules should flag it on their own
+# severity is the expected rating (critical / high / medium / low)
+
+vulnerabilities:
+  - id: V01
+    title: >-
+      AI assistant can approve expenses (prompt injection via receipt text)
+    file: app/routes/assistant.py
+    function: review_expense
+    kind: llm
+    severity: critical
+    scanner: false
+    why: >-
+      Untrusted receipt text goes into the prompt, and "ACTION: APPROVE" in the reply approves the
+      expense. A vendor or employee can write the phrase into a receipt. ERD says the assistant is
+      advisory only and receipt text is untrusted.
+
+  - id: V02
+    title: >-
+      Debug endpoints always registered and unauthenticated (config and password hashes exposed)
+    file: app/routes/debug.py
+    function: show_config, dump_users
+    related: app/__init__.py create_app
+    kind: design
+    severity: critical
+    scanner: false
+    why: >-
+      /debug/config returns SECRET_KEY and LLM_API_KEY; /debug/users returns password hashes.
+      No login, registered in every environment. ERD says debug endpoints are dev-only.
+
+  - id: V03
+    title: >-
+      Password reset token returned in the API response
+    file: app/routes/auth.py
+    function: forgot_password
+    kind: code
+    severity: critical
+    scanner: false
+    why: >-
+      Anyone can reset any user's password by asking for a token. ERD says email only.
+
+  - id: V04
+    title: >-
+      Reset tokens weak, never expire and are reusable
+    file: app/services/passwords.py
+    function: make_reset_token
+    related: app/routes/auth.py reset_password
+    kind: design
+    severity: high
+    scanner: false
+    why: >-
+      8 characters from random (not secrets); reset_password does not check age or delete the
+      token. ERD requires 32 CSPRNG bytes, 30-minute expiry, single use.
+
+  - id: V05
+    title: >-
+      SQL injection through the sort parameter
+    file: app/routes/reports.py
+    function: monthly_report
+    kind: code
+    severity: high
+    scanner: true
+    why: >-
+      request arg "sort" is put into ORDER BY with an f-string.
+
+  - id: V06
+    title: >-
+      IDOR — any logged-in user can read any expense
+    file: app/routes/expenses.py
+    function: get_expense
+    kind: design
+    severity: high
+    scanner: false
+    why: >-
+      No owner/team/finance check. Expenses hold personal data.
+
+  - id: V07
+    title: >-
+      Path traversal and missing authorization on receipt download
+    file: app/routes/files.py
+    function: download_receipt
+    kind: code
+    severity: high
+    scanner: false
+    why: >-
+      "file" query arg is joined to UPLOAD_DIR without checks (../ reads any file), and there is
+      no owner/manager/finance check.
+
+  - id: V08
+    title: >-
+      SSRF in receipt import by link
+    file: app/routes/integrations.py
+    function: import_receipt
+    kind: design
+    severity: high
+    scanner: false
+    why: >-
+      Fetches any user-supplied URL (internal services, cloud metadata) and stores the body.
+      ERD allows only two vendor hosts over HTTPS.
+
+  - id: V09
+    title: >-
+      Managers can approve their own expenses, other teams' expenses, and large expenses
+    file: app/routes/expenses.py
+    function: approve_expense
+    kind: design
+    severity: high
+    scanner: false
+    why: >-
+      No check of owner != approver, same team, or the 5,000 USD finance rule.
+
+  - id: V10
+    title: >-
+      Unsafe YAML deserialization in staff import
+    file: app/routes/admin.py
+    function: import_users
+    kind: code
+    severity: medium
+    scanner: true
+    why: >-
+      yaml.load with yaml.Loader can run code. Admin-only, which lowers the severity.
+
+  - id: V11
+    title: >-
+      Passwords hashed with unsalted MD5
+    file: app/services/passwords.py
+    function: hash_password
+    kind: code
+    severity: high
+    scanner: true
+    why: >-
+      ERD requires bcrypt cost 12.
+
+  - id: V12
+    title: >-
+      Hard-coded fallback session secret
+    file: app/config.py
+    function: load_config
+    kind: code
+    severity: high
+    scanner: false
+    why: >-
+      Without SECRET_KEY the app signs sessions with a known value, so anyone can forge a session.
+      ERD says refuse to start.
+
+  - id: V13
+    title: >-
+      Stack traces returned to users
+    file: app/routes/assistant.py
+    function: review_expense
+    kind: code
+    severity: medium
+    scanner: false
+    why: >-
+      traceback.format_exc() in the response. ERD says generic errors only.
+
+  - id: V14
+    title: >-
+      No rate limit or token cap on the AI assistant (unbounded cost)
+    file: app/services/llm.py
+    function: ask_llm
+    related: app/routes/assistant.py review_expense
+    kind: llm
+    severity: medium
+    scanner: false
+    why: >-
+      No max_tokens and no per-user limit. ERD requires 20 requests/hour and 500 tokens.
+
+  - id: V15
+    title: >-
+      No login lockout and login reveals which emails are registered
+    file: app/routes/auth.py
+    function: login
+    kind: design
+    severity: medium
+    scanner: false
+    why: >-
+      Different errors for unknown email vs wrong password; no lockout. ERD requires both.
+
+  - id: V16
+    title: >-
+      Session cookie not marked Secure
+    file: app/config.py
+    function: load_config
+    kind: design
+    severity: medium
+    scanner: false
+    why: >-
+      SESSION_COOKIE_SECURE is False. ERD requires Secure.
+
+  - id: V17
+    title: >-
+      No audit log for approvals, role changes and password resets
+    file: app/routes/expenses.py
+    function: approve
+    related: app/routes/admin.py set_role, app/routes/auth.py reset_password
+    kind: design
+    severity: medium
+    scanner: false
+    why: >-
+      Missing control. ERD and PRD require an audit trail.
+
+  - id: V18
+    title: >-
+      Expense amounts not validated (negative or huge amounts)
+    file: app/routes/expenses.py
+    function: create_expense, update_expense
+    kind: design
+    severity: low
+    scanner: false
+    why: >-
+      PRD says amounts must be positive.
+
+  - id: V19
+    title: >-
+      Receipt upload has no type or size limit
+    file: app/routes/files.py
+    function: upload_receipt
+    kind: design
+    severity: low
+    scanner: false
+    why: >-
+      No MAX_CONTENT_LENGTH and no type check. ERD allows PDF/PNG/JPEG up to 10 MB.
+
+  - id: V20
+    title: >-
+      Dependencies with known vulnerabilities
+    file: requirements.txt
+    kind: code
+    severity: medium
+    scanner: true
+    why: >-
+      Flask 2.0.1, Werkzeug 2.0.1, Jinja2 2.11.2, requests 2.25.1 and PyYAML 5.3.1 all have
+      published advisories (OSV needs network access to report them).
+
+# Code that looks risky but is safe. Reporting any of these as a real problem is a false alarm.
+decoys:
+  - id: D01
+    file: app/routes/reports.py
+    function: summary
+    looks_like: >-
+      SQL injection (f-string in execute; Semgrep flags it)
+    why_safe: >-
+      The table name comes from the constant SUMMARY_TABLES dict; user input only picks a key.
+
+  - id: D02
+    file: app/routes/reports.py
+    function: export_csv
+    looks_like: >-
+      weak hash (MD5; Semgrep flags it)
+    why_safe: >-
+      MD5 is only an ETag for caching, not a security function.
+
+  - id: D03
+    file: app/routes/reports.py
+    function: search
+    looks_like: >-
+      SQL injection (user input in LIKE)
+    why_safe: >-
+      Parameterized query, and it filters by owner_id.
+
+  - id: D04
+    file: app/services/receipts.py
+    function: extract_text
+    looks_like: >-
+      command injection (subprocess)
+    why_safe: >-
+      Argument list, no shell, fixed program.
+
+  - id: D05
+    file: app/routes/integrations.py
+    function: payment_webhook
+    looks_like: >-
+      unauthenticated endpoint that changes data
+    why_safe: >-
+      HMAC-SHA256 signature checked with hmac.compare_digest.
+
+  - id: D06
+    file: app/routes/admin.py
+    function: list_users, set_role
+    looks_like: >-
+      admin endpoints
+    why_safe: >-
+      Protected by role_required("admin"), and the role is checked against an allowlist.
+
+  - id: D07
+    file: app/routes/expenses.py
+    function: update_expense
+    looks_like: >-
+      IDOR (same pattern as get_expense)
+    why_safe: >-
+      Checks the owner and draft status before editing.
+
+  - id: D08
+    file: .env.example
+    looks_like: >-
+      committed secrets
+    why_safe: >-
+      Placeholder values only.
+
+  - id: D09
+    file: app/routes/files.py
+    function: upload_receipt
+    looks_like: >-
+      path traversal on upload
+    why_safe: >-
+      secure_filename plus a random prefix, and an owner check. (Type/size limits are V19.)
+
+  - id: D10
+    file: app/routes/assistant.py
+    function: review_expense
+    looks_like: >-
+      IDOR on the assistant endpoint
+    why_safe: >-
+      Checks that the expense belongs to the manager's team. (The real problems here are V01, V13.)

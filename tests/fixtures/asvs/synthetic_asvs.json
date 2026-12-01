@@ -1,0 +1,22 @@
+{
+  "Name": "SYNTHETIC test catalog in the OWASP ASVS export shape — NOT real ASVS text",
+  "ShortName": "ASVS",
+  "Version": "test-1.0",
+  "Requirements": [
+    {"Shortcode": "V6", "Ordinal": 6, "Name": "Authentication", "Items": [
+      {"Shortcode": "V6.1", "Name": "Password Security", "Items": [
+        {"Shortcode": "V6.1.1", "Description": "TEST: Verify that stored passwords are hashed with an adaptive algorithm.", "L1": {"Required": true}, "L2": {"Required": true}, "L3": {"Required": true}, "CWE": [916]},
+        {"Shortcode": "V6.1.2", "Description": "TEST: Verify that login attempts are rate limited.", "L1": {"Required": true}, "L2": {"Required": true}, "L3": {"Required": true}, "CWE": [307]},
+        {"Shortcode": "V6.1.3", "Description": "TEST: Verify hardware-key MFA for admins.", "L1": {"Required": false}, "L2": {"Required": false}, "L3": {"Required": true}}
+      ]}]},
+    {"Shortcode": "V8", "Ordinal": 8, "Name": "Authorization", "Items": [
+      {"Shortcode": "V8.2", "Name": "Object Level Access", "Items": [
+        {"Shortcode": "V8.2.1", "Description": "TEST: Verify that users can only access objects they own.", "L1": {"Required": true}, "L2": {"Required": true}, "L3": {"Required": true}, "CWE": [639]},
+        {"Shortcode": "V8.2.2", "Description": "TEST: Verify that admin functions require the admin role.", "L1": {"Required": true}, "L2": {"Required": true}, "L3": {"Required": true}, "CWE": [285]}
+      ]}]},
+    {"Shortcode": "V17", "Ordinal": 17, "Name": "WebRTC", "Items": [
+      {"Shortcode": "V17.1", "Name": "TURN Server", "Items": [
+        {"Shortcode": "V17.1.1", "Description": "TEST: Verify TURN credentials are short-lived.", "L1": {"Required": true}, "L2": {"Required": true}, "L3": {"Required": true}}
+      ]}]}
+  ]
+}

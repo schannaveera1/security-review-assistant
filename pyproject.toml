@@ -1,0 +1,28 @@
+[project]
+name = "security-review-assistant"
+version = "0.1.0"
+description = "Multi-agent LLM security review: ERD + PRD + GitHub repo -> evidence-validated security report."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "anthropic>=0.70",
+    "pydantic>=2.6",
+    "python-dotenv>=1.0",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",
+    "requests>=2.31",
+    "pypdf>=4.0",
+    "python-docx>=1.1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+addopts = "-m 'not llm and not network'"
+markers = [
+    "llm: tests that call the configured model backend (slow; Claude calls cost money)",
+    "network: tests that hit the network (git clone, OSV API)",
+]

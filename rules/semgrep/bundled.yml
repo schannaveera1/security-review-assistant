@@ -1,0 +1,122 @@
+# Offline fallback ruleset — used only when the Semgrep registry (REVIEW_SEMGREP_CONFIG,
+# default p/default) is unreachable. Deliberately small and high-signal; the registry
+# rulesets are far broader.
+rules:
+  - id: py-sql-string-format
+    languages: [python]
+    severity: ERROR
+    message: SQL built with string formatting/concatenation is passed to execute(); use bound parameters.
+    metadata: {cwe: ["CWE-89"], category: security, subcategory: [injection]}
+    pattern-either:
+      - pattern: $DB.execute(f"...", ...)
+      - pattern: $DB.execute(f"...")
+      - pattern: $DB.execute("..." % $X, ...)
+      - pattern: $DB.execute("..." % $X)
+      - pattern: $DB.execute("..." + $X, ...)
+      - pattern: $DB.execute("..." + $X)
+      - pattern: $DB.execute("...".format(...), ...)
+      - pattern: $DB.execute("...".format(...))
+  - id: py-subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: subprocess with shell=True and a non-literal command enables command injection.
+    metadata: {cwe: ["CWE-78"], category: security, subcategory: [injection]}
+    patterns:
+      - pattern-either:
+          - pattern: subprocess.$F($CMD, ..., shell=True, ...)
+      - pattern-not: subprocess.$F("...", ..., shell=True, ...)
+  - id: py-os-system
+    languages: [python]
+    severity: WARNING
+    message: os.system/os.popen with a non-literal argument may allow command injection.
+    metadata: {cwe: ["CWE-78"], category: security, subcategory: [injection]}
+    patterns:
+      - pattern-either:
+          - pattern: os.system($X)
+          - pattern: os.popen($X, ...)
+      - pattern-not: os.system("...")
+      - pattern-not: os.popen("...", ...)
+  - id: py-eval-exec
+    languages: [python]
+    severity: ERROR
+    message: eval/exec on non-literal input enables code injection.
+    metadata: {cwe: ["CWE-95"], category: security, subcategory: [injection]}
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: exec($X)
+      - pattern-not: eval("...")
+      - pattern-not: exec("...")
+  - id: py-unsafe-deserialization
+    languages: [python]
+    severity: ERROR
+    message: Deserializing untrusted data with pickle/marshal/yaml.load allows code execution.
+    metadata: {cwe: ["CWE-502"], category: security, subcategory: [deserialization]}
+    pattern-either:
+      - pattern: pickle.loads(...)
+      - pattern: pickle.load(...)
+      - pattern: marshal.loads(...)
+      - pattern: yaml.load($X)
+      - pattern: yaml.load($X, Loader=yaml.Loader)
+      - pattern: yaml.unsafe_load(...)
+  - id: py-requests-verify-false
+    languages: [python]
+    severity: WARNING
+    message: TLS certificate verification disabled.
+    metadata: {cwe: ["CWE-295"], category: security, subcategory: [crypto]}
+    pattern: requests.$M(..., verify=False, ...)
+  - id: py-flask-debug
+    languages: [python]
+    severity: WARNING
+    message: Flask debug mode exposes the Werkzeug debugger (remote code execution).
+    metadata: {cwe: ["CWE-489"], category: security, subcategory: [configuration]}
+    pattern: $APP.run(..., debug=True, ...)
+  - id: py-weak-hash
+    languages: [python]
+    severity: WARNING
+    message: MD5/SHA1 are unsuitable for passwords or integrity protection.
+    metadata: {cwe: ["CWE-327"], category: security, subcategory: [crypto]}
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+  - id: py-jwt-no-verify
+    languages: [python]
+    severity: ERROR
+    message: JWT decoded without signature verification.
+    metadata: {cwe: ["CWE-347"], category: security, subcategory: [authentication]}
+    pattern-either:
+      - pattern: jwt.decode(..., verify=False, ...)
+      - pattern: 'jwt.decode(..., options={..., "verify_signature": False, ...}, ...)'
+  - id: js-child-process-exec
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: child_process exec with a non-literal command enables command injection.
+    metadata: {cwe: ["CWE-78"], category: security, subcategory: [injection]}
+    patterns:
+      - pattern-either:
+          - pattern: $CP.exec($CMD, ...)
+          - pattern: $CP.execSync($CMD, ...)
+      - pattern-not: $CP.exec("...", ...)
+      - pattern-not: $CP.execSync("...", ...)
+  - id: js-sql-template-literal
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: SQL built with a template literal is passed to query(); use parameters.
+    metadata: {cwe: ["CWE-89"], category: security, subcategory: [injection]}
+    pattern: $DB.query(`...${$X}...`, ...)
+  - id: js-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: eval/new Function on non-literal input enables code injection.
+    metadata: {cwe: ["CWE-95"], category: security, subcategory: [injection]}
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: new Function(...)
+      - pattern-not: eval("...")
+  - id: js-jwt-decode-without-verify
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: jwt.decode does not verify signatures; use jwt.verify.
+    metadata: {cwe: ["CWE-347"], category: security, subcategory: [authentication]}
+    pattern: jwt.decode(...)
